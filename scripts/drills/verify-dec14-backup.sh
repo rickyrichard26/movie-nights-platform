@@ -17,7 +17,7 @@ echo "Test container: $name"
 SECONDS=0
 cid=$(MYSQL_ROOT_PASSWORD="$(openssl rand -hex 24)" localdocker run -d --network none --name "$name" \
   --label "Project=$prefix" -e MYSQL_ROOT_PASSWORD "$image" --skip-networking)
-trap 'localdocker stop --timeout 30 "$cid" >/dev/null || echo "Check test container manually: $name"' EXIT
+trap 'localdocker stop -t 30 "$cid" >/dev/null || echo "Check test container manually: $name"' EXIT
 sql() {
   localdocker exec -i "$cid" sh -c 'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysql --protocol=socket -uroot -NB "$@"' sh "$@"
 }
