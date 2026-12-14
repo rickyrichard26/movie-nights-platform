@@ -189,7 +189,7 @@ resource "aws_vpc_security_group_ingress_rule" "app_from_alb" {
   ip_protocol                  = "tcp"
   from_port                    = 30080
   to_port                      = 30080
-  description                  = "ALB -> Traefik NodePort"
+  description                  = "ALB to Traefik NodePort"
 }
 resource "aws_vpc_security_group_ingress_rule" "app_self" {
   security_group_id            = aws_security_group.app.id
