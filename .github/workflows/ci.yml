@@ -1,25 +1,102 @@
-# Starting point only: lint + tests. Extending it (build, security scans,
-# push to a registry, deploy, rollback) is part of your project.
+# lint -> test -> secret scan -> IaC scan -> build -> image scan -> push (immutable git-SHA tag) -> deploy -> rollback on failure
 name: ci
-
 on:
-  push:
-    branches: [main]
+  push: { branches: [main] }
   pull_request:
-
 permissions:
   contents: read
-
+env:
+  PREFIX: ci-takahindangen-rick-2983
+  AWS_REGION: us-east-1
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-dev.txt
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements-dev.txt }
       - run: pip install -r requirements-dev.txt
       - run: ruff check . && ruff format --check .
-      - run: pytest -q
+      - run: pytest -q # includes password-policy + variant conformance tests
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 } # whole history for gitleaks
+      - uses: gitleaks/gitleaks-action@v2
+        env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+      - name: IaC scan (Trivy config - Terraform + Kubernetes)
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { scan-type: config, scan-ref: ".", severity: "CRITICAL,HIGH", exit-code: "1", skip-dirs: ".github" }
+      - name: Dependency audit
+        run: pip install pip-audit && pip-audit -r requirements.txt
+
+  terraform:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "1.9.8" }
+      - run: terraform -chdir=terraform fmt -check -recursive
+      - run: terraform -chdir=terraform init -backend=false
+      - run: terraform -chdir=terraform validate
+
+  manifests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: kubeconform
+        run: |
+          curl -sL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          sed 's|__IMAGE__|x:y|;s|__BUCKET__|b|;s|__DB_HOST__|h|;s|__VERSION__|v|;s|__GIT_SHA__|s|' k8s/*.yaml | ./kubeconform -strict -summary -ignore-missing-schemas -
+
+  build:
+    needs: [test, security, terraform, manifests]
+    runs-on: ubuntu-latest
+    outputs: { tag: "${{ steps.vars.outputs.tag }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: vars
+        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - run: docker build -t app:${{ steps.vars.outputs.tag }} .
+      - name: Trivy image scan (fail on CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with: { image-ref: "app:${{ steps.vars.outputs.tag }}", severity: CRITICAL, exit-code: "1", ignore-unfixed: true }
+      # Learner Lab: short-lived lab credentials stored as GitHub secrets (no OIDC, cannot create IAM roles).
+      # Real account: replace with aws-actions/configure-aws-credentials role-to-assume (GitHub OIDC).
+      - if: github.ref == 'refs/heads/main'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+      - if: github.ref == 'refs/heads/main'
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - if: github.ref == 'refs/heads/main'
+        run: |
+          REPO="${{ steps.ecr.outputs.registry }}/${PREFIX}-app"
+          docker tag app:${{ steps.vars.outputs.tag }} "$REPO:${{ steps.vars.outputs.tag }}"
+          docker push "$REPO:${{ steps.vars.outputs.tag }}"
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    concurrency: deploy
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+      - name: Deploy (rolling update; job fails unless readiness passes)
+        env: { TAG: "${{ needs.build.outputs.tag }}" }
+        run: ./scripts/ci-deploy.sh deploy "$TAG"
+      - name: Roll back automatically if the rollout failed
+        if: failure()
+        run: ./scripts/ci-deploy.sh rollback

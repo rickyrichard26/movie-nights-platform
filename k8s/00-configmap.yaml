@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: movienights
+  labels: { app: movie-nights, project: ci-takahindangen-rick-2983 }
+data:
+  APP_NAME: "Movie nights"
+  APP_OWNER: "Rick Takahindangen (STUDENT_ID)"
+  APP_VERSION: "__VERSION__"
+  GIT_SHA: "__GIT_SHA__"
+  # password is injected by the app from DB_PASSWORD_FILE; host is rewritten by the failover drill
+  DB_URL: "mysql+pymysql://app_rw:${DB_PASSWORD}@__DB_HOST__:3306/movienights"
+  STORAGE_BACKEND: "s3"
+  BUCKET: "__BUCKET__"
+  AWS_DEFAULT_REGION: "us-east-1"
+  LOG_LEVEL: "INFO"
+  LOG_FORMAT: "json"
+  PASSWORD_MIN_LENGTH: "16"

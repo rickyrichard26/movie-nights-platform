@@ -18,3 +18,11 @@ data/
 # keys
 *.pem
 *.key
+
+# terraform (state holds generated passwords - never commit)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+.env

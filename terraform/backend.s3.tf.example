@@ -1,0 +1,10 @@
+# Remote state. Create the bucket once by hand (versioning + SSE on), then rename to backend.s3.tf.
+terraform {
+  backend "s3" {
+    bucket       = "ci-takahindangen-rick-2983-tfstate"
+    key          = "platform/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

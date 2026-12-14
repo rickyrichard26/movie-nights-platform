@@ -1,0 +1,2 @@
+# ADR 0004 - Self-signed certificate on the ALB
+**Context** No domain in the lab; ACM public certs need DNS/e-mail validation. **Decision** Terraform generates a self-signed cert (`tls_self_signed_cert`), imports it to ACM and terminates TLS 1.2/1.3 on the ALB; port 80 redirects to 443. **Consequences** Browsers show a warning (curl needs `-k`). With a real domain: request an ACM certificate (DNS validation), point Route 53 alias at the ALB, delete the `tls_*` resources. The private key sits in Terraform state - state is git-ignored/encrypted (see README).

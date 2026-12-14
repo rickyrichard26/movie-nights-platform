@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: movie-nights
+  namespace: movienights
+  labels: { app: movie-nights }
+spec:
+  selector: { app: movie-nights }
+  ports: [{ name: http, port: 80, targetPort: http }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: movie-nights
+  namespace: movienights
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: web # TLS ends on the ALB
+spec:
+  rules: # no host: ALB health check (/readyz) and users both match
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: movie-nights, port: { name: http } } }

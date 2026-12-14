@@ -1,0 +1,11 @@
+variable "prefix" { type = string }
+variable "region" { type = string }
+variable "alert_email" { type = string }
+variable "alert_cpu_pct" { type = number }
+variable "alert_5xx_per_min" { type = number }
+variable "alb_arn_suffix" { type = string }
+variable "tg_arn_suffix" { type = string }
+variable "asg_name" { type = string }
+variable "db_instance_ids" { type = list(string) }
+variable "monthly_budget" { type = number }
+variable "enable_budget" { type = bool }

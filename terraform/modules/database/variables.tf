@@ -1,0 +1,16 @@
+variable "prefix" { type = string }
+variable "azs" { type = list(string) }
+variable "ami_id" { type = string }
+variable "instance_type" { type = string }
+variable "profile" { type = string }
+variable "db_subnet_ids" { type = list(string) }
+variable "db_subnet_cidrs" { type = list(string) }
+variable "db_sg_id" { type = string }
+variable "vpc_cidr" { type = string }
+variable "backup_bucket" { type = string }
+variable "backup_interval_hours" { type = number }
+variable "retention_days" { type = number }
+variable "password_min_length" { type = number }
+variable "enable_dlm" { type = bool }
+variable "dlm_role_name" { type = string }
+variable "region" { type = string }

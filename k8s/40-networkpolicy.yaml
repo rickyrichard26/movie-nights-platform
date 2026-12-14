@@ -1,0 +1,14 @@
+# k3s ships a network-policy controller: only Traefik (kube-system) and Prometheus may reach the app pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: movie-nights-ingress
+  namespace: movienights
+spec:
+  podSelector: { matchLabels: { app: movie-nights } }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+      ports: [{ port: 8000 }]

@@ -86,3 +86,20 @@ def test_secrets_from_files(tmp_path, monkeypatch):
     assert s.secret_key == GOOD_KEY
     assert s.db_url == "postgresql+psycopg://app_rw:p%40ss%2Fword@db:5432/campus"
     assert s.db_engine == "postgresql"
+
+
+def test_s3_presigned_url_is_short_lived(monkeypatch):
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "us-east-1")
+    from app.storage import S3Storage
+
+    url = S3Storage("ci-takahindangen-rick-2983-files").presign("items/1/x", "poster.png")
+    assert "X-Amz-Expires=60" in url and "X-Amz-Signature=" in url
+
+
+def test_variant_password_policy():
+    # variant: min length 16, symbol required
+    assert not check_password("Short1!", 16)["ok"]
+    assert not check_password("NoSymbolsHere12345", 16)["ok"]
+    assert check_password("Movie-Night-2983-ok!", 16)["ok"]

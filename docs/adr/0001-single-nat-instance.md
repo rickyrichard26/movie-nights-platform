@@ -1,0 +1,4 @@
+# ADR 0001 - One NAT *instance* for both zones
+**Context** Private tiers need egress (ECR, SSM, apt). Budget cap is 15 USD/month. A NAT Gateway is ~0.045 USD/h (~33 USD/month), more than twice the whole budget.
+**Decision** One `t3.nano` NAT instance (iptables MASQUERADE, EIP, source/dest check off) in public-a, shared by app and db route tables. `nat_type = "gateway"` switches to a managed gateway. S3 uses a free gateway endpoint so bulk S3 traffic skips the NAT.
+**Consequences** + ~4 USD/month. - Single point of failure and AZ-a dependency: if it dies, running pods and the DB keep serving (no egress needed in steady state), but new nodes cannot pull images/join until it is replaced (`terraform apply` or ASG-style recreate). Acceptable for the course budget; production would use one managed NAT per AZ.
