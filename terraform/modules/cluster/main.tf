@@ -82,6 +82,8 @@ resource "aws_autoscaling_group" "agents" {
   target_group_arns         = [var.target_group_arn]
   health_check_type         = "ELB"
   health_check_grace_period = 420
+  enabled_metrics           = ["GroupInServiceInstances", "GroupDesiredCapacity"]
+  metrics_granularity       = "1Minute"
   launch_template {
     id      = aws_launch_template.agent.id
     version = aws_launch_template.agent.latest_version
