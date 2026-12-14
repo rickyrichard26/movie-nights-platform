@@ -5,39 +5,43 @@ locals {
   }
 }
 
-resource "aws_s3_bucket" "this" {
-  for_each = local.buckets
-  bucket   = each.value
-  tags     = { Name = each.value }
+# Learner Lab recovery only. Verify ownership of both existing buckets before planning.
+# The lab SCP denies GetBucketObjectLockConfiguration on aws_s3_bucket refresh.
+# Keep the physical buckets, with their configuration resources managed below.
+removed {
+  from = local.buckets
+  lifecycle {
+    destroy = false
+  }
 }
 resource "aws_s3_bucket_public_access_block" "this" {
-  for_each                = aws_s3_bucket.this
-  bucket                  = each.value.id
+  for_each                = local.buckets
+  bucket                  = each.value
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
   restrict_public_buckets = true
 }
 resource "aws_s3_bucket_ownership_controls" "this" {
-  for_each = aws_s3_bucket.this
-  bucket   = each.value.id
+  for_each = local.buckets
+  bucket   = each.value
   rule { object_ownership = "BucketOwnerEnforced" }
 }
 resource "aws_s3_bucket_versioning" "this" {
-  for_each = aws_s3_bucket.this
-  bucket   = each.value.id
+  for_each = local.buckets
+  bucket   = each.value
   versioning_configuration { status = "Enabled" }
 }
 resource "aws_s3_bucket_server_side_encryption_configuration" "this" {
-  for_each = aws_s3_bucket.this
-  bucket   = each.value.id
+  for_each = local.buckets
+  bucket   = each.value
   rule {
     apply_server_side_encryption_by_default { sse_algorithm = "AES256" }
   }
 }
 resource "aws_s3_bucket_policy" "tls_only" {
-  for_each = aws_s3_bucket.this
-  bucket   = each.value.id
+  for_each = local.buckets
+  bucket   = each.value
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -45,7 +49,7 @@ resource "aws_s3_bucket_policy" "tls_only" {
       Effect    = "Deny"
       Principal = "*"
       Action    = "s3:*"
-      Resource  = [each.value.arn, "${each.value.arn}/*"]
+      Resource  = ["arn:aws:s3:::${each.value}", "arn:aws:s3:::${each.value}/*"]
       Condition = { Bool = { "aws:SecureTransport" = "false" } }
     }]
   })
@@ -54,7 +58,7 @@ resource "aws_s3_bucket_policy" "tls_only" {
 
 # attachments: old versions expire, cold objects move to a cheaper class
 resource "aws_s3_bucket_lifecycle_configuration" "files" {
-  bucket = aws_s3_bucket.this["files"].id
+  bucket = local.buckets["files"]
   rule {
     id     = "attachments-tiering"
     status = "Enabled"
@@ -70,7 +74,7 @@ resource "aws_s3_bucket_lifecycle_configuration" "files" {
 }
 # logical backups + deploy artifacts: retention = variant backup_retention_days
 resource "aws_s3_bucket_lifecycle_configuration" "backups" {
-  bucket = aws_s3_bucket.this["backups"].id
+  bucket = local.buckets["backups"]
   rule {
     id     = "mysql-dumps-retention"
     status = "Enabled"
