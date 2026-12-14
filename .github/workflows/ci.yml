@@ -27,7 +27,7 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env: { GITHUB_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
       - name: IaC scan (Trivy config - Terraform + Kubernetes)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with: { scan-type: config, scan-ref: ".", severity: "CRITICAL,HIGH", exit-code: "1", skip-dirs: ".github" }
       - name: Dependency audit
         run: pip install pip-audit && pip-audit -r requirements.txt
@@ -49,7 +49,10 @@ jobs:
       - name: kubeconform
         run: |
           curl -sL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
-          sed 's|__IMAGE__|x:y|;s|__BUCKET__|b|;s|__DB_HOST__|h|;s|__VERSION__|v|;s|__GIT_SHA__|s|' k8s/*.yaml | ./kubeconform -strict -summary -ignore-missing-schemas -
+          for manifest in k8s/*.yaml; do
+            sed 's|__IMAGE__|x:y|;s|__BUCKET__|b|;s|__DB_HOST__|h|;s|__VERSION__|v|;s|__GIT_SHA__|s|' "$manifest" \
+              | ./kubeconform -strict -summary -ignore-missing-schemas -
+          done
 
   build:
     needs: [test, security, terraform, manifests]
@@ -61,7 +64,7 @@ jobs:
         run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
       - run: docker build -t app:${{ steps.vars.outputs.tag }} .
       - name: Trivy image scan (fail on CRITICAL)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with: { image-ref: "app:${{ steps.vars.outputs.tag }}", severity: CRITICAL, exit-code: "1", ignore-unfixed: true }
       # Learner Lab: short-lived lab credentials stored as GitHub secrets (no OIDC, cannot create IAM roles).
       # Real account: replace with aws-actions/configure-aws-credentials role-to-assume (GitHub OIDC).
