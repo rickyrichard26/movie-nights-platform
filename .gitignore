@@ -26,3 +26,6 @@ data/
 *.tfplan
 crash.log
 .env
+
+# variant values (no secrets) must be committed
+!terraform/terraform.tfvars
