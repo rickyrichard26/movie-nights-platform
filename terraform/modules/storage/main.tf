@@ -9,7 +9,7 @@ locals {
 # The lab SCP denies GetBucketObjectLockConfiguration on aws_s3_bucket refresh.
 # Keep the physical buckets, with their configuration resources managed below.
 removed {
-  from = local.buckets
+  from = aws_s3_bucket.this
   lifecycle {
     destroy = false
   }
