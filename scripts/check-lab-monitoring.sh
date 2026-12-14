@@ -17,7 +17,7 @@ tg=$(aws elbv2 describe-target-groups --names "$p-tg" --query 'TargetGroups[0].T
 aws elbv2 describe-target-health --target-group-arn "$tg" --query 'TargetHealthDescriptions[].[Target.Id,TargetHealth.State,TargetHealth.Reason]' --output table
 for g in app mysql bootstrap; do
   echo "$g: latest stream names and last ingestion timestamps (ms)"
-  aws logs describe-log-streams --log-group-name "/$p/$g" --order-by LastEventTime --descending --no-paginate --limit 3 --query 'logStreams[].[logStreamName,lastIngestionTime]' --output json || echo 'Stream query failed'
+  aws logs describe-log-streams --log-group-name "/$p/$g" --order-by LastEventTime --descending --max-items 3 --query 'logStreams[].[logStreamName,lastIngestionTime]' --output json || echo 'Stream query failed'
 done
 echo 'Alarm transitions (UTC)'
 aws cloudwatch describe-alarm-history --history-item-type StateUpdate --start-date "$(date -u -d '3 hours ago' +%FT%TZ)" --output json | jq -r --arg p "$p-" '.AlarmHistoryItems[] | select(.AlarmName|startswith($p)) | [.Timestamp,.AlarmName,.HistorySummary] | @tsv' || echo 'History unavailable'
