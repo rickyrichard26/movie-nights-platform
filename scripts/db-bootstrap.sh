@@ -16,9 +16,13 @@ rmdir /var/lib/mysql/lost+found 2>/dev/null || true
 retry 5 apt-get install -y mysql-server
 systemctl stop mysql
 SID=1; [ "$DB_ROLE" = "replica" ] && SID=2
+# Keep a single listener directive, independent of Ubuntu include order.
+DB_IP=$(ip -4 route get 169.254.169.254 | awk '{for(i=1;i<NF;i++) if($i=="src"){print $(i+1); exit}}')
+[[ "$DB_IP" == 10.15.20.10 || "$DB_IP" == 10.15.21.10 ]] || exit 1
+sed -Ei '/^[[:space:]]*bind[-_]address[[:space:]]*=/d' /etc/mysql/mysql.conf.d/mysqld.cnf
 cat >/etc/mysql/mysql.conf.d/99-movienights.cnf <<CNF
 [mysqld]
-bind-address = 0.0.0.0
+bind-address = 127.0.0.1,$DB_IP
 mysqlx = OFF
 skip_name_resolve = ON
 server-id = $SID
@@ -36,6 +40,7 @@ CNF
 if [ "$DB_ROLE" = "replica" ]; then
   printf 'read_only = ON\nsuper_read_only = ON\n' >>/etc/mysql/mysql.conf.d/99-movienights.cnf
 fi
+mysqld --validate-config --user=mysql || exit 1
 systemctl start mysql
 for _ in $(seq 1 30); do mysqladmin ping --silent && break; sleep 2; done
 
