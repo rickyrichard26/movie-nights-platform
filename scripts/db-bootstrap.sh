@@ -40,6 +40,7 @@ systemctl start mysql
 for _ in $(seq 1 30); do mysqladmin ping --silent && break; sleep 2; done
 
 ADMIN_PW=$(ssm_get "$SSM_BASE/db/admin_password")
+# Both primary and replica need the maintenance password; replica bootstrap runs with set -u.
 SQL() { mysql --force -e "$1"; }
 
 if [ "$DB_ROLE" = "primary" ]; then
