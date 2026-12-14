@@ -146,21 +146,21 @@ resource "aws_cloudwatch_dashboard" "main" {
   dashboard_body = jsonencode({
     widgets = [
       { type = "metric", x = 0, y = 0, width = 8, height = 6, properties = { title = "ALB requests / 5xx", region = var.region, stat = "Sum", period = 60,
-        metrics = [["AWS/ApplicationELB", "RequestCount", "LoadBalancer", var.alb_arn_suffix], [".", "HTTPCode_Target_5XX_Count", ".", "."], [".", "HTTPCode_ELB_5XX_Count", ".", "."]] } },
+      metrics = [["AWS/ApplicationELB", "RequestCount", "LoadBalancer", var.alb_arn_suffix], [".", "HTTPCode_Target_5XX_Count", ".", "."], [".", "HTTPCode_ELB_5XX_Count", ".", "."]] } },
       { type = "metric", x = 8, y = 0, width = 8, height = 6, properties = { title = "ALB latency p50 / p95", region = var.region, period = 60,
-        metrics = [["AWS/ApplicationELB", "TargetResponseTime", "LoadBalancer", var.alb_arn_suffix, { stat = "p50" }], ["...", { stat = "p95" }]] } },
+      metrics = [["AWS/ApplicationELB", "TargetResponseTime", "LoadBalancer", var.alb_arn_suffix, { stat = "p50" }], ["...", { stat = "p95" }]] } },
       { type = "metric", x = 16, y = 0, width = 8, height = 6, properties = { title = "Healthy / unhealthy targets", region = var.region, stat = "Maximum", period = 60,
-        metrics = [["AWS/ApplicationELB", "HealthyHostCount", "TargetGroup", var.tg_arn_suffix, "LoadBalancer", var.alb_arn_suffix], [".", "UnHealthyHostCount", ".", ".", ".", "."]] } },
+      metrics = [["AWS/ApplicationELB", "HealthyHostCount", "TargetGroup", var.tg_arn_suffix, "LoadBalancer", var.alb_arn_suffix], [".", "UnHealthyHostCount", ".", ".", ".", "."]] } },
       { type = "metric", x = 0, y = 6, width = 8, height = 6, properties = { title = "Node CPU (agents ASG) - alarm ${var.alert_cpu_pct}%", region = var.region, stat = "Average", period = 60,
-        metrics = [["AWS/EC2", "CPUUtilization", "AutoScalingGroupName", var.asg_name]], annotations = { horizontal = [{ value = var.alert_cpu_pct, label = "alarm" }] } } },
+      metrics = [["AWS/EC2", "CPUUtilization", "AutoScalingGroupName", var.asg_name]], annotations = { horizontal = [{ value = var.alert_cpu_pct, label = "alarm" }] } } },
       { type = "metric", x = 8, y = 6, width = 8, height = 6, properties = { title = "ASG in-service nodes", region = var.region, stat = "Average", period = 60,
-        metrics = [["AWS/AutoScaling", "GroupInServiceInstances", "AutoScalingGroupName", var.asg_name], [".", "GroupDesiredCapacity", ".", "."]] } },
+      metrics = [["AWS/AutoScaling", "GroupInServiceInstances", "AutoScalingGroupName", var.asg_name], [".", "GroupDesiredCapacity", ".", "."]] } },
       { type = "metric", x = 16, y = 6, width = 8, height = 6, properties = { title = "MySQL replication lag (s)", region = var.region, stat = "Maximum", period = 60,
-        metrics = [["${var.prefix}/MySQL", "ReplicationLagSeconds"], [".", "ThreadsConnected"]] } },
+      metrics = [["${var.prefix}/MySQL", "ReplicationLagSeconds"], [".", "ThreadsConnected"]] } },
       { type = "metric", x = 0, y = 12, width = 12, height = 6, properties = { title = "DB data disk used %", region = var.region, stat = "Maximum", period = 300,
-        metrics = [for i, id in var.db_instance_ids : ["CWAgent", "disk_used_percent", "InstanceId", id, "path", "/var/lib/mysql", "fstype", "ext4", "device", "nvme1n1"]] } },
+      metrics = [for i, id in var.db_instance_ids : ["CWAgent", "disk_used_percent", "InstanceId", id, "path", "/var/lib/mysql", "fstype", "ext4", "device", "nvme1n1"]] } },
       { type = "log", x = 12, y = 12, width = 12, height = 6, properties = { title = "App 5xx (logs)", region = var.region, view = "table",
-        query = "SOURCE '/${var.prefix}/app' | filter status >= 500 | stats count(*) as n by path | sort n desc" } },
+      query = "SOURCE '/${var.prefix}/app' | filter status >= 500 | stats count(*) as n by path | sort n desc" } },
     ]
   })
 }
