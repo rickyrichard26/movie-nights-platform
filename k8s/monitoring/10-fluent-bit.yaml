@@ -60,9 +60,15 @@ spec:
     metadata: { labels: { app: fluent-bit } }
     spec:
       serviceAccountName: fluent-bit
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001 }
       tolerations: [{ operator: Exists }]
       containers:
         - name: fluent-bit
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
           image: public.ecr.aws/aws-observability/aws-for-fluent-bit:2.34.1
           args: ["/fluent-bit/bin/fluent-bit", "-c", "/fluent-bit/etc/fluent-bit.conf"]
           resources:
