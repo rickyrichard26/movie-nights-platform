@@ -62,6 +62,11 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 65534 }
       containers:
         - name: prometheus
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
           image: prom/prometheus:v3.5.0
           args: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=3d", "--storage.tsdb.path=/data"]
           ports: [{ containerPort: 9090 }]
@@ -113,6 +118,11 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 65534 }
       containers:
         - name: ksm
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
           image: registry.k8s.io/kube-state-metrics/kube-state-metrics:v2.15.0
           ports: [{ containerPort: 8080 }]
           resources:
