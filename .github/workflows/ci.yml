@@ -29,6 +29,13 @@ jobs:
       - name: IaC scan (Trivy config - Terraform + Kubernetes)
         uses: aquasecurity/trivy-action@v0.36.0
         with: { scan-type: config, scan-ref: ".", severity: "CRITICAL,HIGH", exit-code: "1", skip-dirs: ".github" }
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
       - name: Dependency audit
         run: pip install pip-audit && pip-audit -r requirements.txt
 
@@ -49,13 +56,14 @@ jobs:
       - name: kubeconform
         run: |
           curl -sL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
-          for manifest in k8s/*.yaml; do
+          set -eo pipefail
+          for manifest in k8s/*.yaml k8s/monitoring/*.yaml; do
             sed 's|__IMAGE__|x:y|;s|__BUCKET__|b|;s|__DB_HOST__|h|;s|__VERSION__|v|;s|__GIT_SHA__|s|' "$manifest" \
               | ./kubeconform -strict -summary -ignore-missing-schemas -
           done
 
   build:
-    needs: [test, security, terraform, manifests]
+    needs: [test, security, dependencies, terraform, manifests]
     runs-on: ubuntu-latest
     outputs: { tag: "${{ steps.vars.outputs.tag }}" }
     steps:
