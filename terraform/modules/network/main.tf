@@ -197,11 +197,35 @@ resource "aws_vpc_security_group_ingress_rule" "app_self" {
   ip_protocol                  = "-1"
   description                  = "k3s: API 6443, flannel vxlan 8472/udp, kubelet 10250, pod traffic"
 }
-resource "aws_vpc_security_group_egress_rule" "app_all" {
+resource "aws_vpc_security_group_egress_rule" "app_tcp_80" {
   security_group_id = aws_security_group.app.id
   cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "-1"
-  description       = "egress via NAT (ECR, SSM, S3, apt); inbound stays closed"
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
+  description       = "Package mirrors"
+}
+resource "aws_vpc_security_group_egress_rule" "app_tcp_443" {
+  security_group_id = aws_security_group.app.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  description       = "HTTPS for AWS APIs and package downloads"
+}
+resource "aws_vpc_security_group_egress_rule" "app_mysql" {
+  security_group_id            = aws_security_group.app.id
+  referenced_security_group_id = aws_security_group.db.id
+  ip_protocol                  = "tcp"
+  from_port                    = 3306
+  to_port                      = 3306
+  description                  = "MySQL to database tier"
+}
+resource "aws_vpc_security_group_egress_rule" "app_cluster" {
+  security_group_id            = aws_security_group.app.id
+  referenced_security_group_id = aws_security_group.app.id
+  ip_protocol                  = "-1"
+  description                  = "Internal k3s traffic between nodes"
 }
 
 resource "aws_vpc_security_group_ingress_rule" "db_from_app" {
@@ -220,11 +244,29 @@ resource "aws_vpc_security_group_ingress_rule" "db_self" {
   to_port                      = 3306
   description                  = "async binlog replication between primary and replica"
 }
-resource "aws_vpc_security_group_egress_rule" "db_all" {
+resource "aws_vpc_security_group_egress_rule" "db_tcp_80" {
   security_group_id = aws_security_group.db.id
   cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "-1"
-  description       = "egress via NAT (SSM, S3, apt)"
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
+  description       = "Package mirrors"
+}
+resource "aws_vpc_security_group_egress_rule" "db_tcp_443" {
+  security_group_id = aws_security_group.db.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  description       = "HTTPS for AWS APIs and package downloads"
+}
+resource "aws_vpc_security_group_egress_rule" "db_mysql" {
+  security_group_id            = aws_security_group.db.id
+  referenced_security_group_id = aws_security_group.db.id
+  ip_protocol                  = "tcp"
+  from_port                    = 3306
+  to_port                      = 3306
+  description                  = "MySQL to database tier"
 }
 
 resource "aws_vpc_security_group_ingress_rule" "nat_from_app" {
@@ -239,11 +281,21 @@ resource "aws_vpc_security_group_ingress_rule" "nat_from_db" {
   ip_protocol                  = "-1"
   description                  = "db tier egress"
 }
-resource "aws_vpc_security_group_egress_rule" "nat_out" {
+resource "aws_vpc_security_group_egress_rule" "nat_tcp_80" {
   security_group_id = aws_security_group.nat.id
   cidr_ipv4         = "0.0.0.0/0"
-  ip_protocol       = "-1"
-  description       = "to internet"
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
+  description       = "Package mirrors"
+}
+resource "aws_vpc_security_group_egress_rule" "nat_tcp_443" {
+  security_group_id = aws_security_group.nat.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
+  description       = "HTTPS for AWS APIs and package downloads"
 }
 
 # ---- second layer: NACL on the DB subnets (stateless) ----
