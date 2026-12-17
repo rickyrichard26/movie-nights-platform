@@ -44,6 +44,7 @@ spec:
           ports: [{ name: http, containerPort: 8000 }]
           envFrom: [{ configMapRef: { name: app-config } }]
           env:
+            - { name: PASSWORD_MIN_LENGTH, value: "16" }
             - { name: SECRET_KEY_FILE, value: /etc/secrets/SECRET_KEY }
             - { name: DB_PASSWORD_FILE, value: /etc/secrets/DB_PASSWORD }
           volumeMounts:
