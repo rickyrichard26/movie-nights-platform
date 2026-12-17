@@ -3,6 +3,13 @@ name: ci
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch:
+    inputs:
+      deploy_to_lab:
+        description: "Publish and deploy to the approved lab after reviewing cost and target health"
+        type: boolean
+        default: false
+        required: true
 permissions:
   contents: read
 env:
@@ -76,24 +83,24 @@ jobs:
         with: { image-ref: "app:${{ steps.vars.outputs.tag }}", severity: CRITICAL, exit-code: "1", ignore-unfixed: true }
       # Learner Lab: short-lived lab credentials stored as GitHub secrets (no OIDC, cannot create IAM roles).
       # Real account: replace with aws-actions/configure-aws-credentials role-to-assume (GitHub OIDC).
-      - if: github.ref == 'refs/heads/main'
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_to_lab
         uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
           aws-region: us-east-1
-      - if: github.ref == 'refs/heads/main'
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_to_lab
         id: ecr
         uses: aws-actions/amazon-ecr-login@v2
-      - if: github.ref == 'refs/heads/main'
+      - if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_to_lab
         run: |
           REPO="${{ steps.ecr.outputs.registry }}/${PREFIX}-app"
           docker tag app:${{ steps.vars.outputs.tag }} "$REPO:${{ steps.vars.outputs.tag }}"
           docker push "$REPO:${{ steps.vars.outputs.tag }}"
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_to_lab
     needs: build
     runs-on: ubuntu-latest
     concurrency: deploy
